@@ -22,15 +22,22 @@ class AoitRenderService :
         size_t updateTick;
         DirectX::XMFLOAT3 color;
         DirectX::XMFLOAT3 position;
+        DirectX::XMFLOAT3 rotate;
         DirectX::XMFLOAT3 scale;
         float opacity;
     };
 
     struct ObjectCBufferLayout
     {
+        DirectX::XMFLOAT4X4 worldMatrix;
+        DirectX::XMFLOAT4X4 worldInverseTranspose;
         DirectX::XMFLOAT4 color;
-        DirectX::XMFLOAT3 position;
-        DirectX::XMFLOAT3 scale;
+    };
+
+    struct GlobalCBufferLayout
+    {
+        DirectX::XMFLOAT4X4 view;
+        DirectX::XMFLOAT4X4 viewProjection;
     };
 
 public:
@@ -54,6 +61,16 @@ public:
 
     void SetObjectOpacity(const GUID& id, float opacity);
 
+    void SetObjectRotate(const GUID& id, const DirectX::XMFLOAT3& rotate);
+
+    void SetCamera(const DirectX::XMFLOAT3& position, const DirectX::XMFLOAT3& rotate);
+
+    void GetCamera(DirectX::XMFLOAT3& position, DirectX::XMFLOAT3& rotate);
+
+    void SetProjection(float nearZ, float farZ);
+
+    void GetProjection(float& nearZ, float& farZ);
+
     void ResizeTarget(const wxSize& size) override;
 
 protected:
@@ -62,10 +79,34 @@ protected:
     void InitializeDepthBuffer(const DirectX::XMUINT2& size);
 
     void InitializeDepthBuffer(UINT w, UINT h) { InitializeDepthBuffer({w, h}); }
+
+    void InitializeVertexShader();
+
+    void InitializePixelShader();
+
+    void InitializeGlobalCBuffer();
+
+    void InitializeCamera();
+
 private:
     std::atomic_size_t m_tick;
     std::vector<Object> m_objectList;
     std::vector<ID3D11Buffer*> m_cbufferList;
     ID3D11DepthStencilView* m_pDsv;
     ID3D11Texture2D* m_pDepthBuffer;
+    ID3D11VertexShader* m_pStaticMeshVertexShader;
+    ID3D11InputLayout* m_pStaticMeshInputLayout;
+    ID3D11PixelShader* m_pPixelShader;
+    ID3D11Buffer* m_pGlobalCBuffer;
+
+    struct
+    {
+        DirectX::XMFLOAT3 position;
+        DirectX::XMFLOAT3 rotate;
+    } m_camera;
+    
+    float m_nearZ;
+    float m_farZ;
+    float m_fov;
+    DirectX::XMUINT2 m_viewport;
 };

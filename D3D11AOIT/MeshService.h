@@ -10,8 +10,8 @@ struct StaticMeshData
 {
     ID3D11Buffer* pVertexBuffer;
     ID3D11Buffer* pIndexBuffer;
-    UINT VertexCount;
-    UINT IndexCount;
+    UINT vertexCount;
+    UINT indexCount;
 };
 
 struct StaticMesh
@@ -30,6 +30,7 @@ public:
 
     bool RegisterStaticMesh(const GUID& meshId, const std::vector<StaticMesh>& vertices, const std::vector<UINT>& indices);
 
+    const StaticMeshData* GetStaticMesh(const GUID& meshId);
     
 private:
     D3D11Service* m_pD3D11;

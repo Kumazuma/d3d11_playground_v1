@@ -101,6 +101,8 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     m_pRenderTimer = new(std::nothrow) wxTimer{ this, ID::RenderTimer };
     m_pRenderTimer->Start(1000/30);
     Bind(wxEVT_TIMER, &MainFrame::RenderTimerOnTick, this, ID::RenderTimer);
+    auto obj = m_pRenderService->AddObject(ObjectType::Cube);
+    m_pRenderService->SetObjectScale(obj, {.5f, .5f, .5f});
     return true;
 }
 

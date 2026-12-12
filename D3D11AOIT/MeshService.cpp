@@ -55,7 +55,18 @@ bool MeshService::RegisterStaticMesh(const GUID& meshId, const std::vector<Stati
         return false;
     }
 
-    data.IndexCount = static_cast<UINT>(indices.size());
-    data.VertexCount = static_cast<UINT>(vertices.size());
+    data.indexCount = static_cast<UINT>(indices.size());
+    data.vertexCount = static_cast<UINT>(vertices.size());
     return true;
+}
+
+const StaticMeshData* MeshService::GetStaticMesh(const GUID& meshId)
+{
+    auto it = m_staticMeshTable.find(meshId);
+    if (it == m_staticMeshTable.end())
+    {
+        return nullptr;
+    }
+
+    return &it->second;
 }

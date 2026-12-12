@@ -3,6 +3,7 @@
 #include <vector>
 #include <unordered_map>
 #include <atomic>
+#include <optional>
 
 enum class ObjectType
 {
@@ -55,13 +56,23 @@ public:
 
     void SetObjectPosition(const GUID& id, const DirectX::XMFLOAT3& position);
 
+    std::optional<DirectX::XMFLOAT3> GetObjectPosition(const GUID& id);
+
     void SetObjectColor(const GUID& id, const DirectX::XMFLOAT3& color);
+
+    std::optional<DirectX::XMFLOAT3> GetObjectColor(const GUID& id);
 
     void SetObjectScale(const GUID& id, const DirectX::XMFLOAT3& scale);
 
+    std::optional<DirectX::XMFLOAT3> GetObjectScale(const GUID& id);
+
     void SetObjectOpacity(const GUID& id, float opacity);
 
+    std::optional<float> GetObjectOpacity(const GUID& id);
+
     void SetObjectRotate(const GUID& id, const DirectX::XMFLOAT3& rotate);
+
+    std::optional<DirectX::XMFLOAT3> GetObjectRotate(const GUID& id);
 
     void SetCamera(const DirectX::XMFLOAT3& position, const DirectX::XMFLOAT3& rotate);
 

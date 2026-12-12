@@ -393,6 +393,12 @@ void AoitRenderService::SetObjectPosition(const GUID& id, const DirectX::XMFLOAT
     obj->position = position;
 }
 
+std::optional<XMFLOAT3> AoitRenderService::GetObjectPosition(const GUID& id)
+{
+    auto obj = FindObject(id);
+    return obj != nullptr ? std::optional<XMFLOAT3>{obj->position} : std::nullopt;
+}
+
 void AoitRenderService::SetObjectColor(const GUID& id, const DirectX::XMFLOAT3& color)
 {
     auto obj = FindObject(id);
@@ -402,6 +408,12 @@ void AoitRenderService::SetObjectColor(const GUID& id, const DirectX::XMFLOAT3& 
     auto tick = m_tick.fetch_add(1, std::memory_order_relaxed) + 1;
     obj->updateTick = tick;
     obj->color = color;
+}
+
+std::optional<DirectX::XMFLOAT3> AoitRenderService::GetObjectColor(const GUID& id)
+{
+    auto obj = FindObject(id);
+    return obj != nullptr ? std::optional<XMFLOAT3>{obj->color} : std::nullopt;
 }
 
 void AoitRenderService::SetObjectScale(const GUID& id, const DirectX::XMFLOAT3& scale)
@@ -415,6 +427,12 @@ void AoitRenderService::SetObjectScale(const GUID& id, const DirectX::XMFLOAT3& 
     obj->scale = scale;
 }
 
+std::optional<DirectX::XMFLOAT3> AoitRenderService::GetObjectScale(const GUID& id)
+{
+    auto obj = FindObject(id);
+    return obj != nullptr ? std::optional<XMFLOAT3>{obj->scale} : std::nullopt;
+}
+
 void AoitRenderService::SetObjectOpacity(const GUID& id, float opacity)
 {
     auto obj = FindObject(id);
@@ -426,6 +444,12 @@ void AoitRenderService::SetObjectOpacity(const GUID& id, float opacity)
     obj->opacity = opacity;
 }
 
+std::optional<float> AoitRenderService::GetObjectOpacity(const GUID& id)
+{
+    auto obj = FindObject(id);
+    return obj != nullptr ? std::optional<float>{obj->opacity} : std::nullopt;
+}
+
 void AoitRenderService::SetObjectRotate(const GUID& id, const DirectX::XMFLOAT3& rotate)
 {
     auto obj = FindObject(id);
@@ -435,6 +459,12 @@ void AoitRenderService::SetObjectRotate(const GUID& id, const DirectX::XMFLOAT3&
     auto tick = m_tick.fetch_add(1, std::memory_order_relaxed) + 1;
     obj->updateTick = tick;
     obj->rotate = rotate;
+}
+
+std::optional<DirectX::XMFLOAT3> AoitRenderService::GetObjectRotate(const GUID& id)
+{
+    auto obj = FindObject(id);
+    return obj != nullptr ? std::optional<XMFLOAT3>{obj->rotate} : std::nullopt;
 }
 
 void AoitRenderService::SetCamera(const DirectX::XMFLOAT3& position, const DirectX::XMFLOAT3& rotate)

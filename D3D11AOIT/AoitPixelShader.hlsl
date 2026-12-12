@@ -20,5 +20,10 @@ struct VsOut
 
 float4 main(VsOut input) : SV_TARGET
 {
-	return float4(color.xyz, 1.0f);
+    float3 normal = normalize(input.normal);
+    float3 lightDirection = float3(0.0f, 0.0f, -1.0f);
+    float diffuse = saturate(dot(normal, lightDirection));
+    float lighting = 0.2f + 0.8f * diffuse;
+
+    return float4(color.rgb * lighting, color.a);
 }

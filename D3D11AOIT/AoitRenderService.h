@@ -23,11 +23,12 @@ class AoitRenderService :
         DirectX::XMFLOAT3 color;
         DirectX::XMFLOAT3 position;
         DirectX::XMFLOAT3 scale;
+        float opacity;
     };
 
     struct ObjectCBufferLayout
     {
-        DirectX::XMFLOAT3 color;
+        DirectX::XMFLOAT4 color;
         DirectX::XMFLOAT3 position;
         DirectX::XMFLOAT3 scale;
     };
@@ -51,6 +52,8 @@ public:
 
     void SetObjectScale(const GUID& id, const DirectX::XMFLOAT3& scale);
 
+    void SetObjectOpacity(const GUID& id, float opacity);
+
     void ResizeTarget(const wxSize& size) override;
 
 protected:
@@ -58,6 +61,7 @@ protected:
 
     void InitializeDepthBuffer(const DirectX::XMUINT2& size);
 
+    void InitializeDepthBuffer(UINT w, UINT h) { InitializeDepthBuffer({w, h}); }
 private:
     std::atomic_size_t m_tick;
     std::vector<Object> m_objectList;

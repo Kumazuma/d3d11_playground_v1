@@ -21,6 +21,8 @@ AoitRenderService::AoitRenderService(wxWindow* window)
     , m_pDsv(nullptr)
     , m_pDepthBuffer(nullptr)
 {
+    auto clientSize = window->GetSize();
+    InitializeDepthBuffer(clientSize.x, clientSize.y);
     const auto registerMesh = [this](const GUID& id, const std::vector<StaticMesh>& vertices,
                                      const std::vector<UINT>& indices)
     {
@@ -162,7 +164,7 @@ void AoitRenderService::Render()
         D3D11_MAPPED_SUBRESOURCE mappedResource{};
         context->Map(cbuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
         auto layout = reinterpret_cast<ObjectCBufferLayout*>(mappedResource.pData);
-        layout->color = obj.color;
+        layout->color = DirectX::XMFLOAT4(obj.color.x, obj.color.y, obj.color.z, obj.opacity);
         layout->position = obj.position;
         layout->scale = obj.scale;
 
@@ -206,6 +208,7 @@ GUID AoitRenderService::AddObject(ObjectType type)
     obj.kind = type;
     obj.color = DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f); // Default color
     obj.position = DirectX::XMFLOAT3(0.0f, 1.0f, 0.0f); // Default position
+    obj.opacity = 1.0f; // Default opacity
     obj.updateTick = tick;
     obj.prevTick = tick - 1;
     
@@ -270,10 +273,21 @@ void AoitRenderService::SetObjectScale(const GUID& id, const DirectX::XMFLOAT3& 
     obj->scale = scale;
 }
 
+void AoitRenderService::SetObjectOpacity(const GUID& id, float opacity)
+{
+    auto obj = FindObject(id);
+    if (obj == nullptr)
+        return;
+
+    auto tick = m_tick.fetch_add(1, std::memory_order_relaxed) + 1;
+    obj->updateTick = tick;
+    obj->opacity = opacity;
+}
+
 void AoitRenderService::ResizeTarget(const wxSize& size)
 {
     RenderService::ResizeTarget(size);
-
+    InitializeDepthBuffer(size.x, size.y);
 }
 
 auto AoitRenderService::FindObject(const GUID& id) -> Object*
@@ -287,4 +301,36 @@ auto AoitRenderService::FindObject(const GUID& id) -> Object*
     }
 
     return nullptr;
+}
+
+void AoitRenderService::InitializeDepthBuffer(const DirectX::XMUINT2& size)
+{
+    if(m_pDsv != nullptr)
+    {
+        m_pDsv->Release();
+        m_pDsv = nullptr;
+    }
+
+    if (m_pDepthBuffer != nullptr)
+    {
+        m_pDepthBuffer->Release();
+        m_pDepthBuffer = nullptr;
+    }
+
+    HRESULT hr{};
+    CD3D11_TEXTURE2D_DESC depthBufferDesc(DXGI_FORMAT_D32_FLOAT_S8X24_UINT, size.x, size.y, 1, 0, D3D11_BIND_DEPTH_STENCIL, D3D11_USAGE_DEFAULT);
+    auto device = m_d3d11Service.GetDevice();
+    hr = device->CreateTexture2D(&depthBufferDesc, nullptr, &m_pDepthBuffer);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create depth buffer");
+    }
+
+    hr = device->CreateDepthStencilView(m_pDepthBuffer, nullptr, &m_pDsv);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create depth stencil view");
+    }
 }

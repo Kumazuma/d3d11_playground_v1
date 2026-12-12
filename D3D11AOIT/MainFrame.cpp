@@ -2,14 +2,19 @@
 #include "MainFrame.h"
 #include <wx/propgrid/manager.h>
 #include <wx/propgrid/advprops.h>
-
+#include <wx/ribbon/art.h>
+#include <wx/ribbon/buttonbar.h>
 #include "AoitRenderService.h"
 
 namespace ID
 {
     enum 
     {
-        RenderTimer = wxID_HIGHEST + 1
+        RenderTimer = wxID_HIGHEST + 1,
+        CommandNewEntity,
+        CommandAddCube,
+        CommandAddSphere,
+        CommandAddCylinder
     };
 }
 
@@ -18,6 +23,11 @@ MainFrame::MainFrame()
     , m_pPropGridMgr(nullptr)
     , m_pCentrePanel(nullptr)
     , m_pRenderTimer(nullptr)
+    , m_pRibbonBar(nullptr)
+    , m_pEntityListPanel(nullptr)
+    , m_pEntityList(nullptr)
+    , m_pRenderService(nullptr)
+    , m_latestId(0)
 {
 
 }
@@ -42,12 +52,31 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     if (!wxFrame::Create(parent, id, title, pos, size))
         return false;
 
+    m_auiPanel = new(std::nothrow) wxPanel{ this, wxID_ANY };
+    if (m_auiPanel == nullptr)
+        return false;
+
+    m_pRibbonBar = new(std::nothrow) wxRibbonBar{ this, wxID_ANY };
+    if (m_pRibbonBar == nullptr)
+        return false;
+
+    m_pRibbonBar->SetArtProvider(new wxRibbonMSWFlatArtProvider{});
+    auto pHomePage = new wxRibbonPage(m_pRibbonBar, wxID_ANY, wxS("Home"));
+    auto pCommandPanel = new wxRibbonPanel(pHomePage, wxID_ANY, wxS("Commands"));
+    auto pCommandButtonBar = new wxRibbonButtonBar(pCommandPanel, wxID_ANY);
+    pCommandButtonBar->AddDropdownButton(ID::CommandNewEntity, wxS("New Entity"), wxArtProvider::GetBitmapBundle(wxART_PLUS, wxART_BUTTON));
+    m_pRibbonBar->Realize();
+    auto mainSizer = new(std::nothrow) wxBoxSizer{ wxVERTICAL };
+    mainSizer->Add(m_pRibbonBar, 0, wxEXPAND);
+    mainSizer->Add(m_auiPanel, 1, wxEXPAND);
+    SetSizer(mainSizer);
+
     m_pPropertyPanel = new(std::nothrow) wxPanel{};
     if (m_pPropertyPanel == nullptr)
         return false;
 
     m_pPropertyPanel->SetDoubleBuffered(true);
-    m_pPropertyPanel->Create(this, wxID_ANY);
+    m_pPropertyPanel->Create(m_auiPanel, wxID_ANY);
 
     m_pPropGridMgr = new(std::nothrow) wxPropertyGridManager{};
     if (m_pPropGridMgr == nullptr)
@@ -85,7 +114,7 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     if (m_pEntityListPanel == nullptr)
         return false;
 
-    if (!m_pEntityListPanel->Create(this, wxID_ANY))
+    if (!m_pEntityListPanel->Create(m_auiPanel, wxID_ANY))
         return false;
 
     m_pEntityList = new(std::nothrow) wxListBox{};
@@ -103,9 +132,9 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     if (m_pCentrePanel == nullptr)
         return false;
 
-    m_pCentrePanel->Create(this, wxID_ANY);
+    m_pCentrePanel->Create(m_auiPanel, wxID_ANY);
     m_auiMgr.SetFlags(wxAUI_MGR_DEFAULT | wxAUI_MGR_RECTANGLE_HINT);
-    m_auiMgr.SetManagedWindow(this);
+    m_auiMgr.SetManagedWindow(m_auiPanel);
     m_auiMgr.AllowDocksForMinPanes(wxLEFT | wxRIGHT);
     // Give this pane an icon, too, just for testing.
     int iconSize = m_auiMgr.GetArtProvider()->GetMetricForWindow(wxAUI_DOCKART_CAPTION_SIZE, this);
@@ -141,20 +170,22 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     m_auiMgr.AddPane(m_pCentrePanel, wxAuiPaneInfo().Center().Caption("Centre Panel").CaptionVisible(false));
     m_auiMgr.Update();
     
+    Layout();
+
     m_pRenderService = new(std::nothrow) AoitRenderService{ m_pCentrePanel };
 
     m_pCentrePanel->Bind(wxEVT_SIZE, &MainFrame::CentrePanelOnSized, this);
     m_pRenderTimer = new(std::nothrow) wxTimer{ this, ID::RenderTimer };
     m_pRenderTimer->Start(1000/30);
     Bind(wxEVT_TIMER, &MainFrame::RenderTimerOnTick, this, ID::RenderTimer);
-    auto obj = m_pRenderService->AddObject(ObjectType::Cube);
-    m_entityList.push_back({ wxS("Item 1"), obj, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255) });
     m_pEntityList->Append(wxS("<Camera>"), reinterpret_cast<void*>(0));
-    m_pEntityList->Append(wxS("Item 1"), reinterpret_cast<void*>(1));
+    wxCommandEvent dummyEvent;
+    OnCommandCube(dummyEvent);
 
     m_pEntityList->Bind(wxEVT_LISTBOX, &MainFrame::EntityListOnSelected, this);
     m_pPropGridMgr->Bind(wxEVT_PG_CHANGED, &MainFrame::PropertyGridOnChanged, this);
     m_pPropGridMgr->Bind(wxEVT_PG_CHANGING, &MainFrame::PropertyGridOnChanging, this);
+    Bind(wxEVT_RIBBONBUTTONBAR_DROPDOWN_CLICKED, &MainFrame::RibbonBarOnClickedNewEntity, this, ID::CommandNewEntity);
     return true;
 }
 
@@ -236,6 +267,7 @@ void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
 
         float DirectX::XMFLOAT3::* const field = propertyToVectorComponent.at(propertyName);
         DirectX::XMFLOAT3* target = nullptr;
+        float valocity = 1.f;
         if (propertyName == "position_x" || propertyName == "position_y" || propertyName == "position_z")
         {
             target = &position;
@@ -243,9 +275,10 @@ void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
         else if (propertyName == "rotate_x" || propertyName == "rotate_y" || propertyName == "rotate_z")
         {
             target = &rotate;
+            valocity = DirectX::XM_PI / 180.f; // Convert radians to degrees for rotation
         }
 
-        target->*field = event.GetPropertyValue().GetDouble();
+        target->*field = event.GetPropertyValue().GetDouble() * valocity;
         m_pRenderService->SetCamera(position, rotate);
     }
     else
@@ -319,4 +352,46 @@ void MainFrame::PropertyGridOnChanging(wxPropertyGridEvent& event)
     }
 
     event.Veto();
+}
+
+void MainFrame::RibbonBarOnClickedNewEntity(wxRibbonButtonBarEvent& event)
+{
+    wxMenu menu;
+    menu.Append(ID::CommandAddCube, wxS("Add Cube"));
+    menu.Append(ID::CommandAddSphere, wxS("Add Sphere"));
+    menu.Append(ID::CommandAddCylinder, wxS("Add Cylinder"));
+    menu.Bind(wxEVT_MENU, &MainFrame::OnCommandCube, this, ID::CommandAddCube);
+    menu.Bind(wxEVT_MENU, &MainFrame::OnCommandSphere, this, ID::CommandAddSphere);
+    menu.Bind(wxEVT_MENU, &MainFrame::OnCommandCylinder, this, ID::CommandAddCylinder);
+    PopupMenu(&menu);
+}
+
+void MainFrame::OnCommandCube(wxCommandEvent&)
+{
+    auto id = m_pRenderService->AddObject(ObjectType::Cube);
+
+    m_latestId += 1;
+    wxString entityName = wxString::Format(wxS("Item %d"), (int)m_latestId);
+    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255) });
+    m_pEntityList->Append(entityName, reinterpret_cast<void*>(m_latestId));
+}
+
+void MainFrame::OnCommandSphere(wxCommandEvent&)
+{
+    auto id = m_pRenderService->AddObject(ObjectType::Sphere);
+
+    m_latestId += 1;
+    wxString entityName = wxString::Format(wxS("Item %d"), (int)m_latestId);
+    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255) });
+    m_pEntityList->Append(entityName, reinterpret_cast<void*>(m_latestId));
+}
+
+void MainFrame::OnCommandCylinder(wxCommandEvent&)
+{
+    auto id = m_pRenderService->AddObject(ObjectType::Cylinder);
+
+    m_latestId += 1;
+    wxString entityName = wxString::Format(wxS("Item %d"), (int)m_latestId);
+    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255) });
+    m_pEntityList->Append(entityName, reinterpret_cast<void*>(m_latestId));
 }

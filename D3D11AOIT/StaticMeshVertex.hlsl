@@ -33,8 +33,8 @@ VsOut main(StaticMeshVertex v)
     pos = mul(pos, viewProjection);
 	output.position = pos;
 
-    float3 normal = normalize(mul((float3x3) worldInverseTranspose, v.normal));
-    normal = mul((float3x3) view, normal);
+    float3 normal = normalize(mul(v.normal, (float3x3)worldInverseTranspose));
+    normal = mul(normal, (float3x3)view);
     output.normal = normal;
 
     output.texcoord = v.uv;

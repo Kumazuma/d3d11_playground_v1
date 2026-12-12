@@ -1,7 +1,9 @@
 #pragma once
 #include "framework.h"
 #include <DirectXMath.h>
+#include <wx/ribbon/bar.h>
 
+class wxRibbonButtonBarEvent;
 class AoitRenderService;
 
 struct EntityInfo
@@ -35,7 +37,17 @@ protected:
 
     void PropertyGridOnChanging(wxPropertyGridEvent& event);
 
+    void RibbonBarOnClickedNewEntity(wxRibbonButtonBarEvent& event);
+
+    void OnCommandCube(wxCommandEvent&);
+
+    void OnCommandSphere(wxCommandEvent&);
+
+    void OnCommandCylinder(wxCommandEvent&);
 private:
+    uintptr_t m_latestId;
+    wxRibbonBar* m_pRibbonBar;
+    wxPanel* m_auiPanel;
     wxAuiManager m_auiMgr;
     wxPanel* m_pEntityListPanel;
     wxListBox* m_pEntityList;

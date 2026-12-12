@@ -1,7 +1,19 @@
 #pragma once
 #include "framework.h"
+#include <DirectXMath.h>
 
 class AoitRenderService;
+
+struct EntityInfo
+{
+    wxString name;
+    GUID renderEntityId;
+    DirectX::XMFLOAT3 position;
+    DirectX::XMFLOAT3 rotate;
+    DirectX::XMFLOAT3 scale;
+    wxColour color;
+};
+
 class MainFrame :
     public wxFrame
 {
@@ -16,11 +28,21 @@ protected:
     void CentrePanelOnSized(wxSizeEvent&);
 
     void RenderTimerOnTick(wxTimerEvent&);
+
+    void EntityListOnSelected(wxCommandEvent& event);
+
+    void PropertyGridOnChanged(wxPropertyGridEvent& event);
+
+    void PropertyGridOnChanging(wxPropertyGridEvent& event);
+
 private:
     wxAuiManager m_auiMgr;
+    wxPanel* m_pEntityListPanel;
+    wxListBox* m_pEntityList;
     wxPanel* m_pPropertyPanel;
     wxPropertyGridManager* m_pPropGridMgr;
     wxControl* m_pCentrePanel;
     wxTimer* m_pRenderTimer;
     AoitRenderService* m_pRenderService;
+    std::vector<EntityInfo> m_entityList;
 };

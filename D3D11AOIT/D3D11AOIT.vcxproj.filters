@@ -39,10 +39,10 @@
     <ClInclude Include="MeshService.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
-    <ClInclude Include="AoitRenderService.h">
+    <ClInclude Include="TextureService.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
-    <ClInclude Include="TextureService.h">
+    <ClInclude Include="AoitRenderPass.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
   </ItemGroup>
@@ -65,10 +65,10 @@
     <ClCompile Include="MeshService.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
-    <ClCompile Include="AoitRenderService.cpp">
+    <ClCompile Include="TextureService.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
-    <ClCompile Include="TextureService.cpp">
+    <ClCompile Include="AoitRenderPass.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
   </ItemGroup>

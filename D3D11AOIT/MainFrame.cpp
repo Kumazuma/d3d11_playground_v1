@@ -4,7 +4,7 @@
 #include <wx/propgrid/advprops.h>
 #include <wx/ribbon/art.h>
 #include <wx/ribbon/buttonbar.h>
-#include "AoitRenderService.h"
+#include "RenderService.h"
 
 namespace ID
 {
@@ -172,7 +172,7 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     
     Layout();
 
-    m_pRenderService = new(std::nothrow) AoitRenderService{ m_pCentrePanel };
+    m_pRenderService = new(std::nothrow) RenderService{ m_pCentrePanel };
 
     m_pCentrePanel->Bind(wxEVT_SIZE, &MainFrame::CentrePanelOnSized, this);
     m_pRenderTimer = new(std::nothrow) wxTimer{ this, ID::RenderTimer };

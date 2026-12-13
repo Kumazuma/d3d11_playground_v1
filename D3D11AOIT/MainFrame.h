@@ -4,7 +4,7 @@
 #include <wx/ribbon/bar.h>
 
 class wxRibbonButtonBarEvent;
-class AoitRenderService;
+class RenderService;
 
 struct EntityInfo
 {
@@ -56,6 +56,6 @@ private:
     wxPropertyGridManager* m_pPropGridMgr;
     wxControl* m_pCentrePanel;
     wxTimer* m_pRenderTimer;
-    AoitRenderService* m_pRenderService;
+    RenderService* m_pRenderService;
     std::vector<EntityInfo> m_entityList;
 };

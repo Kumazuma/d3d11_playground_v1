@@ -156,7 +156,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="AoitRenderService.h" />
+    <ClInclude Include="AoitRenderPass.h" />
     <ClInclude Include="D3D11AOIT.h" />
     <ClInclude Include="D3D11Service.h" />
     <ClInclude Include="framework.h" />
@@ -168,7 +168,7 @@
     <ClInclude Include="TextureService.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="AoitRenderService.cpp" />
+    <ClCompile Include="AoitRenderPass.cpp" />
     <ClCompile Include="D3D11AOIT.cpp" />
     <ClCompile Include="D3D11Service.cpp" />
     <ClCompile Include="framework.cpp">

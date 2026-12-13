@@ -18,7 +18,7 @@ class AoitRenderService :
     struct Object
     {
         GUID id;
-        ObjectType kind;
+        GUID mesh;
         size_t prevTick;
         size_t updateTick;
         DirectX::XMFLOAT3 color;
@@ -64,6 +64,8 @@ public:
     void RemoveObject(const GUID& id);
 
     void SetObjectType(const GUID& id, ObjectType type);
+
+    void SetObjectMesh(const GUID& id, const GUID& meshId);
 
     void SetObjectPosition(const GUID& id, const DirectX::XMFLOAT3& position);
 
@@ -119,6 +121,7 @@ protected:
 private:
     std::atomic_size_t m_tick;
     std::vector<Object> m_objectList;
+    std::vector<std::tuple<GUID, uintptr_t>> m_c;
     std::vector<ID3D11Buffer*> m_cbufferList;
     ID3D11DepthStencilView* m_pDsv;
     ID3D11Texture2D* m_pDepthBuffer;

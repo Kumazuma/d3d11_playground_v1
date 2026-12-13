@@ -272,58 +272,16 @@ void AoitRenderService::Render()
 
     UINT offset = 0;
     UINT stride = sizeof(StaticMesh);
-    mesh = m_meshService.GetStaticMesh(CUBE_ID);
-    context->IASetVertexBuffers(0, 1, &mesh->pVertexBuffer, &stride, &offset);
-    context->IASetIndexBuffer(mesh->pIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
-
     it = m_objectList.begin();
     for (; it != m_objectList.end(); ++it)
     {
         auto& obj = *it;
-        if (obj.kind != ObjectType::Cube)
+        mesh = m_meshService.GetStaticMesh(obj.mesh);
+        if (mesh == nullptr)
             continue;
 
-        auto index = std::distance(m_objectList.begin(), it);
-        auto cbuffer = m_cbufferList.at(index);
-
-        auto constants = std::to_array({ cbuffer, m_pGlobalCBuffer });
-        context->VSSetConstantBuffers(0, constants.size(), constants.data());
-        context->PSSetConstantBuffers(0, constants.size(), constants.data());
-        context->DrawIndexed(mesh->indexCount, 0, 0);
-    }
-
-    // Render Sphere
-    mesh = m_meshService.GetStaticMesh(SPHERE_ID);
-    context->IASetVertexBuffers(0, 1, &mesh->pVertexBuffer, &stride, &offset);
-    context->IASetIndexBuffer(mesh->pIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
-
-    it = m_objectList.begin();
-    for (; it != m_objectList.end(); ++it)
-    {
-        auto& obj = *it;
-        if (obj.kind != ObjectType::Sphere)
-            continue;
-
-        auto index = std::distance(m_objectList.begin(), it);
-        auto cbuffer = m_cbufferList.at(index);
-
-        auto constants = std::to_array({ cbuffer, m_pGlobalCBuffer });
-        context->VSSetConstantBuffers(0, constants.size(), constants.data());
-        context->PSSetConstantBuffers(0, constants.size(), constants.data());
-        context->DrawIndexed(mesh->indexCount, 0, 0);
-    }
-
-    // Render Cylinder
-    mesh = m_meshService.GetStaticMesh(CYLINDER_ID);
-    context->IASetVertexBuffers(0, 1, &mesh->pVertexBuffer, &stride, &offset);
-    context->IASetIndexBuffer(mesh->pIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
-
-    it = m_objectList.begin();
-    for (; it != m_objectList.end(); ++it)
-    {
-        auto& obj = *it;
-        if (obj.kind != ObjectType::Cylinder)
-            continue;
+        context->IASetVertexBuffers(0, 1, &mesh->pVertexBuffer, &stride, &offset);
+        context->IASetIndexBuffer(mesh->pIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
 
         auto index = std::distance(m_objectList.begin(), it);
         auto cbuffer = m_cbufferList.at(index);
@@ -373,7 +331,20 @@ GUID AoitRenderService::AddObject(ObjectType type)
     Object obj;
     auto tick = m_tick.fetch_add(1, std::memory_order_relaxed) + 1;
     obj.id = newGuid;
-    obj.kind = type;
+
+    switch (type)
+    {
+    case ObjectType::Cube:
+        obj.mesh = CUBE_ID;
+        break;
+    case ObjectType::Cylinder:
+        obj.mesh = CYLINDER_ID;
+        break;
+    case ObjectType::Sphere:
+        obj.mesh = SPHERE_ID;
+        break;
+    }
+
     obj.color = XMFLOAT3(1.0f, 1.0f, 1.0f); // Default color
     obj.position = XMFLOAT3(0.0f, 0.0f, 0.0f); // Default position
     obj.rotate = XMFLOAT3(0.0f, 0.0f, 0.0f); // Default rotation
@@ -407,7 +378,25 @@ void AoitRenderService::SetObjectType(const GUID& id, ObjectType type)
 
     auto tick = m_tick.fetch_add(1, std::memory_order_relaxed) + 1;
     obj->updateTick = tick;
-    obj->kind = type;
+    switch (type)
+    {
+    case ObjectType::Cube:
+        obj->mesh = CUBE_ID;
+        break;
+    case ObjectType::Cylinder:
+        obj->mesh = CYLINDER_ID;
+        break;
+    case ObjectType::Sphere:
+        obj->mesh = SPHERE_ID;
+        break;
+    }
+}
+
+void AoitRenderService::SetObjectMesh(const GUID& id, const GUID& meshId)
+{
+    auto obj = FindObject(id);
+    if (obj->mesh != meshId)
+        obj->mesh = meshId;
 }
 
 void AoitRenderService::SetObjectPosition(const GUID& id, const DirectX::XMFLOAT3& position)
@@ -570,7 +559,6 @@ void AoitRenderService::InitializeDepthBuffer(const DirectX::XMUINT2& size)
     {
         throw std::runtime_error("Failed to create depth stencil view");
     }
-
 }
 
 void AoitRenderService::InitializeVertexShader()

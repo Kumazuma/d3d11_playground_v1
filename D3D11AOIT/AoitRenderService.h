@@ -114,6 +114,8 @@ protected:
 
     void ReleaseAoitResource();
 
+    void InitializeBlendState();
+
 private:
     std::atomic_size_t m_tick;
     std::vector<Object> m_objectList;
@@ -126,17 +128,13 @@ private:
     ID3D11PixelShader* m_pPixelShader;
     ID3D11PixelShader* m_pPsResolve;
     ID3D11Buffer* m_pGlobalCBuffer;
-    ID3D11Texture2D* m_pAoitDepthTexture;
-    ID3D11Texture2D* m_pAoitRedColorTexture;
-    ID3D11Texture2D* m_pAoitGreenColorTexture;
-    ID3D11Texture2D* m_pAoitBlueColorTexture;
-    ID3D11Texture2D* m_pAoitAlphaColorTexture;
-    ID3D11Texture2D* m_pAoitNodeCountTexture;
 
+    std::array<ID3D11Texture2D*, ID_MAX> m_aoitTexPtrs;
     std::array<ID3D11UnorderedAccessView*, ID_MAX> m_uavPtrAoit;
     std::array<ID3D11ShaderResourceView*, ID_MAX> m_srvPtrAoit;
 
     ID3D11DepthStencilState* m_pDepthState;
+    ID3D11BlendState* m_pBlendState;
     struct
     {
         DirectX::XMFLOAT3 position;

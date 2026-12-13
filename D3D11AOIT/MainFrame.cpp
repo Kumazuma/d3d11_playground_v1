@@ -145,7 +145,7 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     auto propPaneInfo = 
         wxAuiPaneInfo()
         .Left()
-        .Caption("Property Panel")
+        .Caption(wxS("Property Panel"))
         .CloseButton(false)
         .PinButton(true)
         .MinimizeButton(true)
@@ -157,7 +157,7 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     auto entityPaneInfo =
         wxAuiPaneInfo()
         .Right()
-        .Caption("Entity List")
+        .Caption(wxS("Entity List"))
         .CloseButton(false)
         .PinButton(true)
         .MinimizeButton(true)
@@ -167,7 +167,7 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
 
     m_auiMgr.AddPane(m_pEntityListPanel, entityPaneInfo);
 
-    m_auiMgr.AddPane(m_pCentrePanel, wxAuiPaneInfo().Center().Caption("Centre Panel").CaptionVisible(false));
+    m_auiMgr.AddPane(m_pCentrePanel, wxAuiPaneInfo().Center().Caption(wxS("Centre Panel")).CaptionVisible(false));
     m_auiMgr.Update();
     
     Layout();
@@ -213,29 +213,30 @@ void MainFrame::EntityListOnSelected(wxCommandEvent& event)
         // Camera selected
         DirectX::XMFLOAT3 position, rotate;
         m_pRenderService->GetCamera(position, rotate);
-        m_pPropGridMgr->SetPropertyValue("name", wxS("<Camera>"));
-        m_pPropGridMgr->SetPropertyValue("position_x", position.x);
-        m_pPropGridMgr->SetPropertyValue("position_y", position.y);
-        m_pPropGridMgr->SetPropertyValue("position_z", position.z);
-        m_pPropGridMgr->SetPropertyValue("rotate_x", rotate.x * 180.f / DirectX::XM_PI);
-        m_pPropGridMgr->SetPropertyValue("rotate_y", rotate.y * 180.f / DirectX::XM_PI);
-        m_pPropGridMgr->SetPropertyValue("rotate_z", rotate.z * 180.f / DirectX::XM_PI);
+        m_pPropGridMgr->SetPropertyValue(wxS("name"), wxS("<Camera>"));
+        m_pPropGridMgr->SetPropertyValue(wxS("position_x"), position.x);
+        m_pPropGridMgr->SetPropertyValue(wxS("position_y"), position.y);
+        m_pPropGridMgr->SetPropertyValue(wxS("position_z"), position.z);
+        m_pPropGridMgr->SetPropertyValue(wxS("rotate_x"), rotate.x * 180.f / DirectX::XM_PI);
+        m_pPropGridMgr->SetPropertyValue(wxS("rotate_y"), rotate.y * 180.f / DirectX::XM_PI);
+        m_pPropGridMgr->SetPropertyValue(wxS("rotate_z"), rotate.z * 180.f / DirectX::XM_PI);
     }
     else
     {
         // Entity selected
         auto& entity = m_entityList.at(index - 1);
-        m_pPropGridMgr->SetPropertyValue("name", entity.name);
-        m_pPropGridMgr->SetPropertyValue("position_x", entity.position.x);
-        m_pPropGridMgr->SetPropertyValue("position_y", entity.position.y);
-        m_pPropGridMgr->SetPropertyValue("position_z", entity.position.z);
-        m_pPropGridMgr->SetPropertyValue("rotate_x", entity.rotate.x * 180.f / DirectX::XM_PI);
-        m_pPropGridMgr->SetPropertyValue("rotate_y", entity.rotate.y * 180.f / DirectX::XM_PI);
-        m_pPropGridMgr->SetPropertyValue("rotate_z", entity.rotate.z * 180.f / DirectX::XM_PI);
-        m_pPropGridMgr->SetPropertyValue("scale_x", entity.scale.x);
-        m_pPropGridMgr->SetPropertyValue("scale_y", entity.scale.y);
-        m_pPropGridMgr->SetPropertyValue("scale_z", entity.scale.z);
-        m_pPropGridMgr->SetPropertyValue("color", entity.color);
+        m_pPropGridMgr->SetPropertyValue(wxS("name"), entity.name);
+        m_pPropGridMgr->SetPropertyValue(wxS("position_x"), entity.position.x);
+        m_pPropGridMgr->SetPropertyValue(wxS("position_y"), entity.position.y);
+        m_pPropGridMgr->SetPropertyValue(wxS("position_z"), entity.position.z);
+        m_pPropGridMgr->SetPropertyValue(wxS("rotate_x"), entity.rotate.x * 180.f / DirectX::XM_PI);
+        m_pPropGridMgr->SetPropertyValue(wxS("rotate_y"), entity.rotate.y * 180.f / DirectX::XM_PI);
+        m_pPropGridMgr->SetPropertyValue(wxS("rotate_z"), entity.rotate.z * 180.f / DirectX::XM_PI);
+        m_pPropGridMgr->SetPropertyValue(wxS("scale_x"), entity.scale.x);
+        m_pPropGridMgr->SetPropertyValue(wxS("scale_y"), entity.scale.y);
+        m_pPropGridMgr->SetPropertyValue(wxS("scale_z"), entity.scale.z);
+        m_pPropGridMgr->SetPropertyValue(wxS("color"), entity.color);
+        m_pPropGridMgr->SetPropertyValue(wxS("opacity"), entity.opacity);
     }
 }
 
@@ -248,15 +249,15 @@ void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
     auto propertyName = event.GetPropertyName();
 
     static const std::unordered_map<wxString, float DirectX::XMFLOAT3::*> propertyToVectorComponent = {
-        { "position_x", &DirectX::XMFLOAT3::x },
-        { "position_y", &DirectX::XMFLOAT3::y },
-        { "position_z", &DirectX::XMFLOAT3::z },
-        { "rotate_x", &DirectX::XMFLOAT3::x },
-        { "rotate_y", &DirectX::XMFLOAT3::y },
-        { "rotate_z", &DirectX::XMFLOAT3::z },
-        { "scale_x", &DirectX::XMFLOAT3::x },
-        { "scale_y", &DirectX::XMFLOAT3::y },
-        { "scale_z", &DirectX::XMFLOAT3::z }
+        { wxS("position_x"), &DirectX::XMFLOAT3::x },
+        { wxS("position_y"), &DirectX::XMFLOAT3::y },
+        { wxS("position_z"), &DirectX::XMFLOAT3::z },
+        { wxS("rotate_x"), &DirectX::XMFLOAT3::x },
+        { wxS("rotate_y"), &DirectX::XMFLOAT3::y },
+        { wxS("rotate_z"), &DirectX::XMFLOAT3::z },
+        { wxS("scale_x"), &DirectX::XMFLOAT3::x },
+        { wxS("scale_y"), &DirectX::XMFLOAT3::y },
+        { wxS("scale_z"), &DirectX::XMFLOAT3::z }
     };
 
     if (index == 0)
@@ -268,11 +269,11 @@ void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
         float DirectX::XMFLOAT3::* const field = propertyToVectorComponent.at(propertyName);
         DirectX::XMFLOAT3* target = nullptr;
         float valocity = 1.f;
-        if (propertyName == "position_x" || propertyName == "position_y" || propertyName == "position_z")
+        if (propertyName == wxS("position_x") || propertyName == wxS("position_y") || propertyName == wxS("position_z"))
         {
             target = &position;
         }
-        else if (propertyName == "rotate_x" || propertyName == "rotate_y" || propertyName == "rotate_z")
+        else if (propertyName == wxS("rotate_x") || propertyName == wxS("rotate_y") || propertyName == wxS("rotate_z"))
         {
             target = &rotate;
             valocity = DirectX::XM_PI / 180.f; // Convert radians to degrees for rotation
@@ -284,7 +285,7 @@ void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
     else
     {
         auto& item = m_entityList.at(index - 1);
-        if (propertyName == "name")
+        if (propertyName == wxS("name"))
         {
             // Handle name change
             item.name = event.GetPropertyValue().GetString();
@@ -298,16 +299,16 @@ void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
                 float DirectX::XMFLOAT3::* const field = itFieldTable->second;
                 DirectX::XMFLOAT3* target = nullptr;
                 float valocity = 1.f;
-                if (propertyName == "position_x" || propertyName == "position_y" || propertyName == "position_z")
+                if (propertyName == wxS("position_x") || propertyName == wxS("position_y") || propertyName == wxS("position_z"))
                 {
                     target = &item.position;
                 }
-                else if (propertyName == "rotate_x" || propertyName == "rotate_y" || propertyName == "rotate_z")
+                else if (propertyName == wxS("rotate_x") || propertyName == wxS("rotate_y") || propertyName == wxS("rotate_z"))
                 {
                     target = &item.rotate;
                     valocity = DirectX::XM_PI / 180.f; // Convert radians to degrees for rotation
                 }
-                else if (propertyName == "scale_x" || propertyName == "scale_y" || propertyName == "scale_z")
+                else if (propertyName == wxS("scale_x") || propertyName == wxS("scale_y") || propertyName == wxS("scale_z"))
                 {
                     target = &item.scale;
                 }
@@ -318,10 +319,15 @@ void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
                 m_pRenderService->SetObjectRotate(item.renderEntityId, item.rotate);
                 m_pRenderService->SetObjectScale(item.renderEntityId, item.scale);
             }
-            else if (propertyName == "color")
+            else if (propertyName == wxS("color"))
             {
                 item.color << event.GetPropertyValue();
                 m_pRenderService->SetObjectColor(item.renderEntityId, DirectX::XMFLOAT3{ item.color.Red() / 255.f, item.color.Green() / 255.f, item.color.Blue() / 255.f });
+            }
+            else if (propertyName == wxS("opacity"))
+            {
+                item.opacity = event.GetPropertyValue().GetDouble();
+                m_pRenderService->SetObjectOpacity(item.renderEntityId, item.opacity);
             }
         }
     }
@@ -341,12 +347,12 @@ void MainFrame::PropertyGridOnChanging(wxPropertyGridEvent& event)
     
 
     // Camera property changing
-    if (propertyName == "position_x" || propertyName == "position_y" || propertyName == "position_z")
+    if (propertyName == wxS("position_x") || propertyName == wxS("position_y") || propertyName == wxS("position_z"))
     {
         return;
     }
 
-    if (propertyName == "rotate_x" || propertyName == "rotate_y" || propertyName == "rotate_z")
+    if (propertyName == wxS("rotate_x") || propertyName == wxS("rotate_y") || propertyName == wxS("rotate_z"))
     {
         return;
     }
@@ -372,7 +378,7 @@ void MainFrame::OnCommandCube(wxCommandEvent&)
 
     m_latestId += 1;
     wxString entityName = wxString::Format(wxS("Item %d"), (int)m_latestId);
-    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255) });
+    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255), 1.f});
     m_pEntityList->Append(entityName, reinterpret_cast<void*>(m_latestId));
 }
 
@@ -382,7 +388,7 @@ void MainFrame::OnCommandSphere(wxCommandEvent&)
 
     m_latestId += 1;
     wxString entityName = wxString::Format(wxS("Item %d"), (int)m_latestId);
-    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255) });
+    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255), 1.f });
     m_pEntityList->Append(entityName, reinterpret_cast<void*>(m_latestId));
 }
 
@@ -392,6 +398,6 @@ void MainFrame::OnCommandCylinder(wxCommandEvent&)
 
     m_latestId += 1;
     wxString entityName = wxString::Format(wxS("Item %d"), (int)m_latestId);
-    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255) });
+    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255), 1.f });
     m_pEntityList->Append(entityName, reinterpret_cast<void*>(m_latestId));
 }

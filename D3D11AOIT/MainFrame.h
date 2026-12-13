@@ -14,6 +14,7 @@ struct EntityInfo
     DirectX::XMFLOAT3 rotate;
     DirectX::XMFLOAT3 scale;
     wxColour color;
+    float opacity;
 };
 
 class MainFrame :

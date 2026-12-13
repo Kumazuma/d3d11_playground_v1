@@ -51,7 +51,6 @@ AoitRenderService::AoitRenderService(wxWindow* window)
     ResetAoitResource(clientSize.x, clientSize.y);
     InitializeCamera();
 
-
     const auto registerMesh = [this](const GUID& id, const std::vector<StaticMesh>& vertices,
                                      const std::vector<UINT>& indices)
     {
@@ -254,7 +253,7 @@ void AoitRenderService::Render()
     }
 
     context->ClearState();
-    context->ClearRenderTargetView(m_pRtv, std::to_array({0.5f, 0.5f, 1.0f, 1.0f}).data());
+    context->ClearRenderTargetView(m_pRtv, std::to_array({0.1f, 0.1f, 0.1f, 1.0f}).data());
     context->ClearDepthStencilView(m_pDsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.f, 0);
     context->ClearUnorderedAccessViewUint(m_uavPtrAoit[ID_NODE_COUNT], std::array<UINT, 4>{0, 0, 0, 0}.data());
     context->OMSetDepthStencilState(m_pDepthState, 0);

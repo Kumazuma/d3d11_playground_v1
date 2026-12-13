@@ -59,7 +59,91 @@ void PsMain(VsOut input)
     float4 alphaElements = aoitAlpha[input.position.xy];
     float4 depthElements = aoitDepth[input.position.xy];
     uint nodeCount = aoitNodeCount[input.position.xy];
-    if (nodeCount != 4)
+    if (nodeCount == 4)
+    {
+        float4 rgba[5];
+        float depthNodes[5];
+        uint index = 4;
+        uint slot = 0;
+        float minDepth = 1.f;
+        [unroll]
+        for (slot = 0; slot < 4; ++slot)
+        {
+            if (depthElements[slot] > input.position.z)
+            {
+                index = slot;
+                break;
+            }
+        }
+
+        slot = 0;
+        for (uint i = 0; i < 5; ++i)
+        {
+            if (i == index)
+            {
+                rgba[i] = pixel;
+                depthNodes[i] = input.position.z;
+                
+            }
+            else
+            {
+                rgba[i].r = redElements[slot];
+                rgba[i].g = greenElements[slot];
+                rgba[i].b = blueElements[slot];
+                rgba[i].a = alphaElements[slot];
+                depthNodes[i] = depthElements[slot];
+                slot += 1;
+            }
+        }
+
+        [unroll]
+        for (slot = 1; slot < 5; ++slot)
+        {
+            float depth = depthNodes[slot] - depthNodes[slot - 1];
+            if (depth < minDepth)
+            {
+                minDepth = depth;
+                index = slot - 1;
+            }
+        }
+
+        slot = 0;
+        [unroll]
+        for (uint i = 0; i < 4; ++i)
+        {
+            if (i != index)
+            {
+                
+                redElements[i] = rgba[slot].r;
+                greenElements[i] = rgba[slot].g;
+                blueElements[i] = rgba[slot].b;
+                alphaElements[i] = rgba[slot].a;
+                depthElements[i] = depthNodes[slot];
+            }
+            else
+            {
+                float3 premul = float3(0.f, 0.0f, 0.f);
+                float4 front = rgba[slot];
+                float4 back = rgba[slot + 1];
+                float alpha = front.a + (1.f - front.a) * back.a;
+                if (alpha > 0.f)
+                {
+                    premul = front.rgb * front.a + (1.f - front.a) * back.rgb * back.a;
+                    premul = premul / alpha;
+                }
+                
+                redElements[i] = premul.r;
+                greenElements[i] = premul.g;
+                blueElements[i] = premul.b;
+                alphaElements[i] = alpha;
+                depthElements[i] = depthNodes[slot];
+                slot += 1;
+            }
+            
+            slot += 1;
+        }
+    }
+    else
     {
         uint index = nodeCount;
         float4 depthList = aoitDepth[input.position.xy];
@@ -99,10 +183,6 @@ void PsMain(VsOut input)
         }
 
         nodeCount += 1;
-    }
-    else
-    {
-        
     }
 
     aoitRed[input.position.xy] = redElements;

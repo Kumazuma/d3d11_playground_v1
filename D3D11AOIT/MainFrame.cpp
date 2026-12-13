@@ -176,7 +176,7 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
 
     m_pCentrePanel->Bind(wxEVT_SIZE, &MainFrame::CentrePanelOnSized, this);
     m_pRenderTimer = new(std::nothrow) wxTimer{ this, ID::RenderTimer };
-    m_pRenderTimer->Start(1000/30);
+    m_pRenderTimer->Start(1000/60);
     Bind(wxEVT_TIMER, &MainFrame::RenderTimerOnTick, this, ID::RenderTimer);
     m_pEntityList->Append(wxS("<Camera>"), reinterpret_cast<void*>(0));
     wxCommandEvent dummyEvent;

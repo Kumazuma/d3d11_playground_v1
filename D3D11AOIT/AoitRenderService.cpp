@@ -2,10 +2,15 @@
 #include "AoitRenderService.h"
 #include "StaticMeshVertexBytecode.h"
 #include "AoitPixelShaderBytecode.h"
+#include "AoitResolvePixelShader.h"
+#include "AoitSimpleVsBc.h"
+#include <span>
 #include <cmath>
 #include <stdexcept>
+#include <wrl.h>
 
 using namespace DirectX;
+using namespace Microsoft::WRL;
 
 // {F81A8570-BB1B-497C-8274-6324CB47880C}
 constexpr GUID CUBE_ID =
@@ -30,15 +35,25 @@ AoitRenderService::AoitRenderService(wxWindow* window)
     , m_nearZ(0.1f)
     , m_farZ(100.0f)
     , m_fov(XMConvertToRadians(60.f))
+    , m_pAoitDepthTexture{}
+    , m_pAoitRedColorTexture{}
+    , m_pAoitGreenColorTexture{}
+    , m_pAoitBlueColorTexture{}
+    , m_pAoitAlphaColorTexture{}
+    , m_pAoitNodeCountTexture{}
+    , m_uavPtrAoit{}
+    , m_srvPtrAoit{}
+    , m_pDepthState{}
 {
     auto clientSize = window->GetSize();
+    m_viewport = DirectX::XMUINT2(clientSize.x, clientSize.y);
     InitializeDepthBuffer(clientSize.x, clientSize.y);
     InitializeVertexShader();
     InitializePixelShader();
     InitializeGlobalCBuffer();
+    ResetAoitResource(clientSize.x, clientSize.y);
     InitializeCamera();
 
-    m_viewport = DirectX::XMUINT2(clientSize.x, clientSize.y);
 
     const auto registerMesh = [this](const GUID& id, const std::vector<StaticMesh>& vertices,
                                      const std::vector<UINT>& indices)
@@ -153,34 +168,38 @@ AoitRenderService::AoitRenderService(wxWindow* window)
     registerMesh(CYLINDER_ID, vertices, indices);
 }
 
+static const auto safeRelease = [](auto& ptr)
+    {
+        if (ptr != nullptr)
+        {
+            ptr->Release();
+            ptr = nullptr;
+        }
+    };
+
+
 AoitRenderService::~AoitRenderService()
 {
-    for (auto it : m_cbufferList)
+    for (auto& it : m_cbufferList)
     {
-        it->Release();
+        safeRelease(it);
     }
+
 
     m_cbufferList.clear();
 
-    if (m_pDepthBuffer != nullptr)
-    {
-        m_pDepthBuffer->Release();
-    }
+    safeRelease(m_pDsv);
+    safeRelease(m_pDepthBuffer);
+    safeRelease(m_pStaticMeshVertexShader);
+    safeRelease(m_pStaticMeshInputLayout);
+    safeRelease(m_pResolveVertexShader);
+    safeRelease(m_pPixelShader);
+    safeRelease(m_pPsResolve);
+    safeRelease(m_pGlobalCBuffer);
+    safeRelease(m_pDepthState);
 
-    if (m_pDsv != nullptr)
-    {
-        m_pDsv->Release();
-    }
+    ReleaseAoitResource();
 
-    if (m_pStaticMeshVertexShader != nullptr)
-    {
-        m_pStaticMeshVertexShader->Release();
-    }
-
-    if (m_pPixelShader != nullptr)
-    {
-        m_pPixelShader->Release();
-    }
 }
 
 void AoitRenderService::Render()
@@ -236,13 +255,18 @@ void AoitRenderService::Render()
         context->Unmap(cbuffer, 0);
     }
 
+    context->ClearState();
     context->ClearRenderTargetView(m_pRtv, std::to_array({0.5f, 0.5f, 1.0f, 1.0f}).data());
     context->ClearDepthStencilView(m_pDsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.f, 0);
+    context->ClearUnorderedAccessViewUint(m_uavPtrAoit[ID_NODE_COUNT], std::array<UINT, 4>{0, 0, 0, 0}.data());
+    context->OMSetDepthStencilState(m_pDepthState, 0);
     context->VSSetShader(m_pStaticMeshVertexShader, nullptr, 0);
     context->PSSetShader(m_pPixelShader, nullptr, 0);
     context->IASetInputLayout(m_pStaticMeshInputLayout);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->OMSetRenderTargets(1, &m_pRtv, m_pDsv);
+
+    auto uavs = std::span<ID3D11UnorderedAccessView*>(m_uavPtrAoit);
+    context->OMSetRenderTargetsAndUnorderedAccessViews(0, nullptr, m_pDsv, 0, uavs.size(), uavs.data(), nullptr);
     
     D3D11_VIEWPORT viewPort{0.f, 0.f, static_cast<float>(m_viewport.x), static_cast<float>(m_viewport.y), 0.f, 1.f};
     context->RSSetViewports(1, &viewPort);
@@ -312,6 +336,13 @@ void AoitRenderService::Render()
         context->PSSetConstantBuffers(0, constants.size(), constants.data());
         context->DrawIndexed(mesh->indexCount, 0, 0);
     }
+
+    context->VSSetShader(m_pResolveVertexShader, nullptr, 0);
+    context->PSSetShader(m_pPsResolve, nullptr, 0);
+    context->OMSetRenderTargetsAndUnorderedAccessViews(1, &m_pRtv, m_pDsv, 0, 0, nullptr, nullptr);
+    context->PSSetShaderResources(0, m_srvPtrAoit.size(), m_srvPtrAoit.data());
+    context->RSSetViewports(1, &viewPort);
+    context->Draw(3, 0);
 
     auto swapChain = m_d3d11Service.GetSwapChain();
     swapChain->Present(1, 0);
@@ -495,6 +526,7 @@ void AoitRenderService::ResizeTarget(const wxSize& size)
 {
     RenderService::ResizeTarget(size);
     InitializeDepthBuffer(size.x, size.y);
+    ResetAoitResource(size.x, size.y);
     m_viewport = DirectX::XMUINT2(size.x, size.y);
 }
 
@@ -541,6 +573,20 @@ void AoitRenderService::InitializeDepthBuffer(const DirectX::XMUINT2& size)
     {
         throw std::runtime_error("Failed to create depth stencil view");
     }
+
+    if (m_pDepthState == nullptr)
+    {
+        CD3D11_DEPTH_STENCIL_DESC depthStencilDesc(D3D11_DEFAULT);
+        depthStencilDesc.DepthEnable = true;
+        depthStencilDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+        depthStencilDesc.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+        hr = device->CreateDepthStencilState(&depthStencilDesc, &m_pDepthState);
+        assert(SUCCEEDED(hr));
+        if (FAILED(hr))
+        {
+            throw std::runtime_error("Failed to create depth stencil state");
+        }
+    }
 }
 
 void AoitRenderService::InitializeVertexShader()
@@ -566,12 +612,26 @@ void AoitRenderService::InitializeVertexShader()
     {
         throw std::runtime_error("Failed to create input layout");
     }
+
+    hr = device->CreateVertexShader(AOIT_SIMPLE_VS_BC, sizeof(AOIT_SIMPLE_VS_BC), nullptr, &m_pResolveVertexShader);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create resolve vertex shader");
+    }
 }
 
 void AoitRenderService::InitializePixelShader()
 {
     HRESULT hr;
     auto device = m_d3d11Service.GetDevice();
+    hr = device->CreatePixelShader(AOIT_RESOLVE_PIXEL_SHADER_BC, sizeof(AOIT_RESOLVE_PIXEL_SHADER_BC), nullptr, &m_pPsResolve);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create pixel shader");
+    }
+
     hr = device->CreatePixelShader(AOIT_PIXEL_SHADER_BYTECODE, sizeof(AOIT_PIXEL_SHADER_BYTECODE), nullptr, &m_pPixelShader);
     assert(SUCCEEDED(hr));
     if (FAILED(hr))
@@ -607,4 +667,196 @@ void AoitRenderService::InitializeCamera()
 
     m_camera.position = XMFLOAT3(0.0f, 1.0f, -1.0f);
     m_camera.rotate = XMFLOAT3(p, y, 0.0f);
+}
+
+void AoitRenderService::ResetAoitResource(UINT w, UINT h)
+{
+    bool needReset = false;
+    needReset = needReset || m_pAoitDepthTexture == nullptr;
+    if (!needReset)
+    {
+        D3D11_TEXTURE2D_DESC prevDepthTextureDesc{};
+        m_pAoitDepthTexture->GetDesc(&prevDepthTextureDesc);
+        needReset = prevDepthTextureDesc.Width < w || prevDepthTextureDesc.Height < h;
+    }
+
+    needReset = needReset || m_pAoitRedColorTexture == nullptr;
+    if (!needReset)
+    {
+        D3D11_TEXTURE2D_DESC prevColorTextureDesc{};
+        m_pAoitRedColorTexture->GetDesc(&prevColorTextureDesc);
+        needReset = prevColorTextureDesc.Width < w || prevColorTextureDesc.Height < h;
+    }
+
+    needReset = needReset || m_pAoitNodeCountTexture == nullptr;
+    if (!needReset)
+    {
+        D3D11_TEXTURE2D_DESC prevNodeCountTextureDesc{};
+        m_pAoitNodeCountTexture->GetDesc(&prevNodeCountTextureDesc);
+        needReset = prevNodeCountTextureDesc.Width < w || prevNodeCountTextureDesc.Height < h;
+    }
+
+    if (!needReset)
+    {
+        // No reset needed
+        return;
+    }
+
+    ReleaseAoitResource();
+
+    auto device = m_d3d11Service.GetDevice();
+    HRESULT hr;
+    CD3D11_TEXTURE2D_DESC depthDesc{ DXGI_FORMAT_R32G32B32A32_FLOAT, w, h };
+    depthDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+    hr  = device->CreateTexture2D(&depthDesc, nullptr, &m_pAoitDepthTexture);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT depth texture");
+    }
+
+    CD3D11_TEXTURE2D_DESC colorDesc{DXGI_FORMAT_R8G8B8A8_UNORM, w, h};
+    colorDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+    hr = device->CreateTexture2D(&colorDesc, nullptr, &m_pAoitRedColorTexture);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT red color texture");
+    }
+
+    hr = device->CreateTexture2D(&colorDesc, nullptr, &m_pAoitGreenColorTexture);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT green color texture");
+    }
+
+    hr = device->CreateTexture2D(&colorDesc, nullptr, &m_pAoitBlueColorTexture);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT blue color texture");
+    }
+
+    hr = device->CreateTexture2D(&colorDesc, nullptr, &m_pAoitAlphaColorTexture);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT alpha color texture");
+    }
+
+
+    CD3D11_TEXTURE2D_DESC nodeCountDesc{ DXGI_FORMAT_R8_UINT, w, h };
+    nodeCountDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+    hr = device->CreateTexture2D(&nodeCountDesc, nullptr, &m_pAoitNodeCountTexture);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT node count texture");
+    }
+
+    CD3D11_UNORDERED_ACCESS_VIEW_DESC uavDesc{ D3D11_UAV_DIMENSION_TEXTURE2D, DXGI_FORMAT_UNKNOWN };
+    hr = device->CreateUnorderedAccessView(m_pAoitDepthTexture, nullptr, &m_uavPtrAoit[ID_DEPTH]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT depth unordered access view");
+    }
+
+    hr = device->CreateUnorderedAccessView(m_pAoitRedColorTexture, nullptr, &m_uavPtrAoit[ID_RED]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT red color unordered access view");
+    }
+
+    hr = device->CreateUnorderedAccessView(m_pAoitGreenColorTexture, nullptr, &m_uavPtrAoit[ID_GREEN]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT green color unordered access view");
+    }
+
+    hr = device->CreateUnorderedAccessView(m_pAoitBlueColorTexture, nullptr, &m_uavPtrAoit[ID_BLUE]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT blue color unordered access view");
+    }
+
+    hr = device->CreateUnorderedAccessView(m_pAoitAlphaColorTexture, nullptr, &m_uavPtrAoit[ID_ALPHA]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT alpha color unordered access view");
+    }
+
+    hr = device->CreateUnorderedAccessView(m_pAoitNodeCountTexture, nullptr, &m_uavPtrAoit[ID_NODE_COUNT]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT node count unordered access view");
+    }
+
+    hr = device->CreateShaderResourceView(m_pAoitDepthTexture, nullptr, &m_srvPtrAoit[ID_DEPTH]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT depth shader resource view");
+    }
+
+    hr = device->CreateShaderResourceView(m_pAoitRedColorTexture, nullptr, &m_srvPtrAoit[ID_RED]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT red color shader resource view");
+    }
+
+    hr = device->CreateShaderResourceView(m_pAoitGreenColorTexture, nullptr, &m_srvPtrAoit[ID_GREEN]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT green color shader resource view");
+    }
+
+    hr = device->CreateShaderResourceView(m_pAoitBlueColorTexture, nullptr, &m_srvPtrAoit[ID_BLUE]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT blue color shader resource view");
+    }
+
+    hr = device->CreateShaderResourceView(m_pAoitAlphaColorTexture, nullptr, &m_srvPtrAoit[ID_ALPHA]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT alpha color shader resource view");
+    }
+
+    hr = device->CreateShaderResourceView(m_pAoitNodeCountTexture, nullptr, &m_srvPtrAoit[ID_NODE_COUNT]);
+    assert(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to create AOIT node count shader resource view");
+    }
+}
+
+void AoitRenderService::ReleaseAoitResource()
+{
+    safeRelease(m_pAoitDepthTexture);
+    safeRelease(m_pAoitRedColorTexture);
+    safeRelease(m_pAoitGreenColorTexture);
+    safeRelease(m_pAoitBlueColorTexture);
+    safeRelease(m_pAoitAlphaColorTexture);
+    safeRelease(m_pAoitNodeCountTexture);
+    
+    for (auto& it : m_uavPtrAoit)
+    {
+        safeRelease(it);
+    }
+
+    for (auto& it : m_srvPtrAoit)
+    {
+        safeRelease(it);
+    }
 }

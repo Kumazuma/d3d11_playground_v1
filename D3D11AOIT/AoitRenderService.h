@@ -41,6 +41,17 @@ class AoitRenderService :
         DirectX::XMFLOAT4X4 viewProjection;
     };
 
+    enum
+    {
+        ID_DEPTH = 0,
+        ID_RED,
+        ID_GREEN,
+        ID_BLUE,
+        ID_ALPHA,
+        ID_NODE_COUNT,
+        ID_MAX
+    };
+
 public:
     explicit AoitRenderService(wxWindow* window);
 
@@ -99,6 +110,10 @@ protected:
 
     void InitializeCamera();
 
+    void ResetAoitResource(UINT w, UINT h);
+
+    void ReleaseAoitResource();
+
 private:
     std::atomic_size_t m_tick;
     std::vector<Object> m_objectList;
@@ -107,9 +122,21 @@ private:
     ID3D11Texture2D* m_pDepthBuffer;
     ID3D11VertexShader* m_pStaticMeshVertexShader;
     ID3D11InputLayout* m_pStaticMeshInputLayout;
+    ID3D11VertexShader* m_pResolveVertexShader;
     ID3D11PixelShader* m_pPixelShader;
+    ID3D11PixelShader* m_pPsResolve;
     ID3D11Buffer* m_pGlobalCBuffer;
+    ID3D11Texture2D* m_pAoitDepthTexture;
+    ID3D11Texture2D* m_pAoitRedColorTexture;
+    ID3D11Texture2D* m_pAoitGreenColorTexture;
+    ID3D11Texture2D* m_pAoitBlueColorTexture;
+    ID3D11Texture2D* m_pAoitAlphaColorTexture;
+    ID3D11Texture2D* m_pAoitNodeCountTexture;
 
+    std::array<ID3D11UnorderedAccessView*, ID_MAX> m_uavPtrAoit;
+    std::array<ID3D11ShaderResourceView*, ID_MAX> m_srvPtrAoit;
+
+    ID3D11DepthStencilState* m_pDepthState;
     struct
     {
         DirectX::XMFLOAT3 position;

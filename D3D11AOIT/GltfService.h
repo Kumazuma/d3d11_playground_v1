@@ -26,22 +26,27 @@ struct DecodedGltf
     std::vector<DecodeMeshNode> meshTable;
 };
 
+namespace Microsoft::glTF
+{
+    class IStreamReader;
+}
+
 struct IGltfVfs
 {
 public:
     virtual ~IGltfVfs() = default;
-    virtual bool ExistsFile(std::wstring_view path);
-    virtual bool ExistsDir(std::wstring_view path);
-    virtual std::unique_ptr<std::istream> GetStream() = 0;
+    virtual bool ExistsFile(std::wstring_view path) = 0;
+    virtual bool ExistsDir(std::wstring_view path) = 0;
+    virtual std::shared_ptr<std::istream> GetStream(std::wstring_view path) = 0;
 };
 
 class GltfService
 {
 public:
-    explicit GltfService(std::shared_ptr<IGltfVfs>&& vfs);
-    explicit GltfService(const std::shared_ptr<IGltfVfs>& vfs) : GltfService{ std::shared_ptr{vfs} } {}
+    explicit GltfService(std::shared_ptr<IGltfVfs> vfs);
     HRESULT LoadGlb(std::wstring_view path, DecodedGltf* pOut);
 
 private:
     std::shared_ptr<IGltfVfs> m_fileSystemShared;
+    std::shared_ptr<Microsoft::glTF::IStreamReader> m_streamReaderShared;
 };

@@ -50,8 +50,6 @@ void AoitRenderPass::OnBeforeRender()
 
     auto uavs = std::span<ID3D11UnorderedAccessView*>(m_uavPtrAoit);
     context->OMSetRenderTargetsAndUnorderedAccessViews(0, nullptr, pDsv, 0, uavs.size(), uavs.data(), nullptr);
-
-
 }
 
 void AoitRenderPass::OnAfterRender()

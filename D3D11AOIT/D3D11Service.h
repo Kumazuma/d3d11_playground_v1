@@ -33,5 +33,4 @@ private:
     ID3D11DeviceContext4* m_pContext;
     IDXGIFactory2* m_pDxgiFactory;
     IDXGISwapChain1* m_pSwapChain;
-
 };

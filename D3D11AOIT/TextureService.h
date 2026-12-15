@@ -38,6 +38,7 @@ public:
     bool Register2D(const GUID& id, TextureFormat format, TextureUsage usage, std::span<uint8_t> content);
 
     HRESULT GetTexture(const GUID& id, const GUID& itfUuid, void** ppOut);
+
 private:
     bool LoadPng(Texture& texture, TextureUsage usage, std::span<uint8_t> content);
 

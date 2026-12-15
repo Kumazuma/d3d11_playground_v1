@@ -275,6 +275,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+    <None Include="sync.bat" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
@@ -288,19 +289,10 @@
     <Error Condition="!Exists('..\packages\rapidjson.temprelease.0.0.2.20\build\native\rapidjson.temprelease.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\rapidjson.temprelease.0.0.2.20\build\native\rapidjson.temprelease.targets'))" />
     <Error Condition="!Exists('..\packages\Microsoft.glTF.CPP.1.6.3.1\build\native\Microsoft.glTF.CPP.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.glTF.CPP.1.6.3.1\build\native\Microsoft.glTF.CPP.targets'))" />
   </Target>
-  <Target Name="SyncRemoteSource"
-          BeforeTargets="PrepareForBuild">
-
-	  <Exec
-		  Command='robocopy "$(ProjectDir)." "\\192.168.11.100\Public\8tb\project\d3d_playground\D3D11AOIT" /E /MT:8 /R:1 /W:1 /XD .git .vs build out bin obj'
-		  IgnoreExitCode="true">
-
-		  <Output TaskParameter="ExitCode"
-		          PropertyName="RoboCopyExitCode" />
-	  </Exec>
-
-	  <Error Condition="$(RoboCopyExitCode) >= 8"
-	         Text="Remote source synchronization failed." />
-
+  <Target Name="SyncRemoteSource" BeforeTargets="PrepareForBuild">
+    <Exec Command="robocopy &quot;$(ProjectDir).&quot; &quot;\\192.168.11.100\Public\8tb\project\d3d_playground\D3D11AOIT&quot; /E /MT:8 /R:1 /W:1 /XD .git .vs build out bin obj" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="RoboCopyExitCode" />
+    </Exec>
+    <Error Condition="$(RoboCopyExitCode) &gt;= 8" Text="Remote source synchronization failed." />
   </Target>
 </Project>

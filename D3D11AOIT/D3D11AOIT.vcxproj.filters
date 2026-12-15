@@ -16,6 +16,9 @@
     <Filter Include="deps">
       <UniqueIdentifier>{21ec90a7-59d5-42f0-bf90-946f9d30b748}</UniqueIdentifier>
     </Filter>
+    <Filter Include="script">
+      <UniqueIdentifier>{4a005da6-d846-466d-9955-d194c09bdb0c}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="framework.h">
@@ -119,5 +122,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+    <None Include="sync.bat">
+      <Filter>script</Filter>
+    </None>
   </ItemGroup>
 </Project>

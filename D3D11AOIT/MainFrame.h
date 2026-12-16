@@ -1,5 +1,6 @@
 #pragma once
 #include "framework.h"
+#include "GltfService.h"
 #include <DirectXMath.h>
 #include <wx/ribbon/bar.h>
 
@@ -57,5 +58,7 @@ private:
     wxControl* m_pCentrePanel;
     wxTimer* m_pRenderTimer;
     RenderService* m_pRenderService;
+    std::unique_ptr<GltfService> m_gltfService;
     std::vector<EntityInfo> m_entityList;
+    std::map<wxString, Gltf> m_table;
 };

@@ -5,6 +5,7 @@
 #include <wx/ribbon/art.h>
 #include <wx/ribbon/buttonbar.h>
 #include "RenderService.h"
+#include "GltfVfsFileDirectory.h"
 
 namespace ID
 {
@@ -28,8 +29,11 @@ MainFrame::MainFrame()
     , m_pEntityList(nullptr)
     , m_pRenderService(nullptr)
     , m_latestId(0)
+    , m_gltfService{}
 {
-
+    auto cwd = wxGetCwd().ToStdWstring();
+    auto vfs = std::make_shared< GltfVfsFileDirectory >(cwd);
+    m_gltfService = std::make_unique<GltfService>(std::move(vfs));
 }
 
 MainFrame::~MainFrame()
@@ -186,6 +190,33 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     m_pPropGridMgr->Bind(wxEVT_PG_CHANGED, &MainFrame::PropertyGridOnChanged, this);
     m_pPropGridMgr->Bind(wxEVT_PG_CHANGING, &MainFrame::PropertyGridOnChanging, this);
     Bind(wxEVT_RIBBONBUTTONBAR_DROPDOWN_CLICKED, &MainFrame::RibbonBarOnClickedNewEntity, this, ID::CommandNewEntity);
+
+
+    auto cwd = wxGetCwd().ToStdWstring();
+    std::filesystem::path ps = cwd;
+    ps = ps / L"Assets";
+    for (const auto& entry : std::filesystem::directory_iterator(ps))
+    {
+        if (!entry.is_regular_file())
+        {
+            continue;
+        }
+
+        if (entry.path().extension() != L".glb")
+        {
+            continue;
+        }
+
+        auto s = m_gltfService->LoadGlb(entry.path().wstring());
+        if (!s.has_value())
+        {
+            continue;
+        }
+
+        m_table.emplace(entry.path().filename().wstring(), std::move(*s));
+    }
+    
+
     return true;
 }
 

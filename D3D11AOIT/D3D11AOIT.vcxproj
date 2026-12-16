@@ -290,9 +290,21 @@
     <Error Condition="!Exists('..\packages\Microsoft.glTF.CPP.1.6.3.1\build\native\Microsoft.glTF.CPP.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.glTF.CPP.1.6.3.1\build\native\Microsoft.glTF.CPP.targets'))" />
   </Target>
   <Target Name="SyncRemoteSource" BeforeTargets="PrepareForBuild">
-    <Exec Command="robocopy &quot;$(ProjectDir).&quot; &quot;\\192.168.11.100\Public\8tb\project\d3d_playground\D3D11AOIT&quot; /E /MT:8 /R:1 /W:1 /XD .git .vs build out bin obj" IgnoreExitCode="true">
+    <Exec Command="robocopy &quot;$(ProjectDir).&quot; &quot;\\192.168.11.100\Public\8tb\project\d3d_playground\D3D11AOIT&quot; /E /MT:8 /R:1 /W:1 /XD .git .vs build out bin obj x64 x86 Debug Release /XF *.ilk *.tlog *.obj *.pdb *.idb *.ipch *.pch *.exe *.user *.suo" IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="RoboCopyExitCode" />
     </Exec>
     <Error Condition="$(RoboCopyExitCode) &gt;= 8" Text="Remote source synchronization failed." />
   </Target>
+
+	<Target Name="SyncAssetsSource" AfterTargets="Build">
+		<Exec
+			Command="robocopy &quot;$(ProjectDir)Assets&quot; &quot;$(TargetDir)Assets&quot; /E /MT:8 /R:1 /W:1"
+			IgnoreExitCode="true">
+			<Output TaskParameter="ExitCode"
+			        PropertyName="AssetCopyExitCode" />
+		</Exec>
+
+		<Error Condition="$(AssetCopyExitCode) &gt;= 8"
+		       Text="Asset copy failed. ExitCode=$(AssetCopyExitCode)" />
+	</Target>
 </Project>

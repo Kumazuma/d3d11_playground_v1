@@ -60,6 +60,12 @@ struct Gltf
         std::vector<uint8_t> binary;
     };
 
+    Gltf() = default;
+    Gltf(const Gltf&) = delete;
+    Gltf(Gltf&&) noexcept = default;
+    Gltf& operator= (const Gltf&) = delete;
+    Gltf& operator= (Gltf&&) noexcept = default;
+
     std::set<std::wstring> stringSet;
     std::map<std::wstring_view, std::variant<EmbeddedImage, std::wstring_view>> images;
     std::map<std::wstring_view, Node> nodes;

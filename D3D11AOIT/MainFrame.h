@@ -4,12 +4,14 @@
 #include <DirectXMath.h>
 #include <wx/ribbon/bar.h>
 #include <wx/listctrl.h>
+#include <wx/treectrl.h>
 
 class wxRibbonButtonBarEvent;
 class RenderService;
 
 struct EntityInfo
 {
+    int parentId;
     wxString name;
     GUID renderEntityId;
     DirectX::XMFLOAT3 position;
@@ -17,6 +19,12 @@ struct EntityInfo
     DirectX::XMFLOAT3 scale;
     wxColour color;
     float opacity;
+};
+
+struct Mesh
+{
+    Gltf gltf;
+    std::map<std::wstring_view, GUID> meshGuidTable;
 };
 
 class MainFrame :
@@ -34,7 +42,7 @@ protected:
 
     void RenderTimerOnTick(wxTimerEvent&);
 
-    void EntityListOnSelected(wxCommandEvent& event);
+    void EntityListOnSelected(wxTreeEvent& event);
 
     void PropertyGridOnChanged(wxPropertyGridEvent& event);
 
@@ -47,13 +55,16 @@ protected:
     void OnCommandSphere(wxCommandEvent&);
 
     void OnCommandCylinder(wxCommandEvent&);
+
+    void AssetListViewOnItemActivated(wxListEvent& evt);
+
 private:
     uintptr_t m_latestId;
     wxRibbonBar* m_pRibbonBar;
     wxPanel* m_auiPanel;
     wxAuiManager m_auiMgr;
     wxPanel* m_pEntityListPanel;
-    wxListBox* m_pEntityList;
+    wxTreeCtrl* m_pEntityHierarchy;
     wxPanel* m_pPropertyPanel;
     wxPropertyGridManager* m_pPropGridMgr;
     wxListCtrl* m_pAssetListView;
@@ -62,5 +73,6 @@ private:
     RenderService* m_pRenderService;
     std::unique_ptr<GltfService> m_gltfService;
     std::vector<EntityInfo> m_entityList;
+
     std::map<wxString, Gltf> m_table;
 };

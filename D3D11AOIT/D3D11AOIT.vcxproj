@@ -96,6 +96,7 @@
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>framework.h</PrecompiledHeaderFile>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -117,6 +118,7 @@
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>framework.h</PrecompiledHeaderFile>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -136,6 +138,7 @@
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>framework.h</PrecompiledHeaderFile>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -158,6 +161,7 @@
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>framework.h</PrecompiledHeaderFile>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -295,16 +299,10 @@
     </Exec>
     <Error Condition="$(RoboCopyExitCode) &gt;= 8" Text="Remote source synchronization failed." />
   </Target>
-
-	<Target Name="SyncAssetsSource" AfterTargets="Build">
-		<Exec
-			Command="robocopy &quot;$(ProjectDir)Assets&quot; &quot;$(TargetDir)Assets&quot; /E /MT:8 /R:1 /W:1"
-			IgnoreExitCode="true">
-			<Output TaskParameter="ExitCode"
-			        PropertyName="AssetCopyExitCode" />
-		</Exec>
-
-		<Error Condition="$(AssetCopyExitCode) &gt;= 8"
-		       Text="Asset copy failed. ExitCode=$(AssetCopyExitCode)" />
-	</Target>
+  <Target Name="SyncAssetsSource" AfterTargets="Build">
+    <Exec Command="robocopy &quot;$(ProjectDir)Assets&quot; &quot;$(TargetDir)Assets&quot; /E /MT:8 /R:1 /W:1" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="AssetCopyExitCode" />
+    </Exec>
+    <Error Condition="$(AssetCopyExitCode) &gt;= 8" Text="Asset copy failed. ExitCode=$(AssetCopyExitCode)" />
+  </Target>
 </Project>

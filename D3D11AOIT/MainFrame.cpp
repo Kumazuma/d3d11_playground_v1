@@ -12,10 +12,29 @@ namespace ID
     enum 
     {
         RenderTimer = wxID_HIGHEST + 1,
+        AssetBrowser,
         CommandNewEntity,
         CommandAddCube,
         CommandAddSphere,
         CommandAddCylinder
+    };
+
+}
+
+namespace 
+{
+
+    class IntegerTreeItemData : public wxTreeItemData
+    {
+    public:
+        IntegerTreeItemData(int value)
+            : wxTreeItemData()
+            , m_value(value)
+        {
+
+        }
+
+        int m_value;
     };
 }
 
@@ -26,7 +45,7 @@ MainFrame::MainFrame()
     , m_pRenderTimer(nullptr)
     , m_pRibbonBar(nullptr)
     , m_pEntityListPanel(nullptr)
-    , m_pEntityList(nullptr)
+    , m_pEntityHierarchy(nullptr)
     , m_pRenderService(nullptr)
     , m_latestId(0)
     , m_gltfService{}
@@ -117,16 +136,16 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     if (m_pEntityListPanel == nullptr)
         return false;
 
-    m_pEntityList = new(std::nothrow) wxListBox{ m_pEntityListPanel, wxID_ANY };
-    if (m_pEntityList == nullptr)
+    m_pEntityHierarchy = new(std::nothrow) wxTreeCtrl{ m_pEntityListPanel, wxID_ANY };
+    if (m_pEntityHierarchy == nullptr)
         return false;
 
-    m_pAssetListView = new(std::nothrow) wxListCtrl{ m_auiPanel, wxID_ANY , wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxBORDER_THEME };
+    m_pAssetListView = new(std::nothrow) wxListCtrl{ m_auiPanel, ID::AssetBrowser , wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxBORDER_THEME };
     if (m_pAssetListView == nullptr)
         return false;
 
     pSizer = new(std::nothrow) wxBoxSizer{ wxVERTICAL };
-    pSizer->Add(m_pEntityList, 1, wxEXPAND);
+    pSizer->Add(m_pEntityHierarchy, 1, wxEXPAND);
     m_pEntityListPanel->SetSizer(pSizer);
 
     m_pCentrePanel = new(std::nothrow) wxControl{};
@@ -193,11 +212,15 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     m_pRenderTimer = new(std::nothrow) wxTimer{ this, ID::RenderTimer };
     m_pRenderTimer->Start(1000/60);
     Bind(wxEVT_TIMER, &MainFrame::RenderTimerOnTick, this, ID::RenderTimer);
-    m_pEntityList->Append(wxS("<Camera>"), reinterpret_cast<void*>(0));
+    
+    auto rootItem = m_pEntityHierarchy->AddRoot(wxS("<World>"));
+    
+    auto cameraItemId = m_pEntityHierarchy->AppendItem(rootItem, wxS("<Camera>"));
+    m_pEntityHierarchy->SetItemData(cameraItemId, new IntegerTreeItemData{ -1 });
     wxCommandEvent dummyEvent;
     OnCommandCube(dummyEvent);
 
-    m_pEntityList->Bind(wxEVT_LISTBOX, &MainFrame::EntityListOnSelected, this);
+    m_pEntityHierarchy->Bind(wxEVT_TREE_SEL_CHANGED, &MainFrame::EntityListOnSelected, this);
     m_pPropGridMgr->Bind(wxEVT_PG_CHANGED, &MainFrame::PropertyGridOnChanged, this);
     m_pPropGridMgr->Bind(wxEVT_PG_CHANGING, &MainFrame::PropertyGridOnChanging, this);
     Bind(wxEVT_RIBBONBUTTONBAR_DROPDOWN_CLICKED, &MainFrame::RibbonBarOnClickedNewEntity, this, ID::CommandNewEntity);
@@ -250,16 +273,23 @@ void MainFrame::RenderTimerOnTick(wxTimerEvent&)
     m_pRenderService->Render();
 }
 
-void MainFrame::EntityListOnSelected(wxCommandEvent& event)
+void MainFrame::EntityListOnSelected(wxTreeEvent& event)
 {
-    auto index = event.GetSelection();
-    if (index == wxNOT_FOUND)
+    auto itemId = event.GetItem();
+    if (!itemId.IsOk())
+    {
+        return;
+    }
+
+    auto itemData = static_cast<IntegerTreeItemData*>(m_pEntityHierarchy->GetItemData(itemId));
+    if (itemData == nullptr)
     {
         return;
     }
 
     // Handle the selected entity
-    if (index == 0)
+    int index = itemData->m_value;
+    if (index == -1)
     {
         // Camera selected
         DirectX::XMFLOAT3 position, rotate;
@@ -275,7 +305,7 @@ void MainFrame::EntityListOnSelected(wxCommandEvent& event)
     else
     {
         // Entity selected
-        auto& entity = m_entityList.at(index - 1);
+        auto& entity = m_entityList.at(index);
         m_pPropGridMgr->SetPropertyValue(wxS("name"), entity.name);
         m_pPropGridMgr->SetPropertyValue(wxS("position_x"), entity.position.x);
         m_pPropGridMgr->SetPropertyValue(wxS("position_y"), entity.position.y);
@@ -293,10 +323,15 @@ void MainFrame::EntityListOnSelected(wxCommandEvent& event)
 
 void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
 {
-    auto index = m_pEntityList->GetSelection();
-    if (index == wxNOT_FOUND)
+    auto itemId = m_pEntityHierarchy->GetSelection();
+    if (!itemId.IsOk())
         return;
 
+    auto itemData = static_cast<IntegerTreeItemData*>(m_pEntityHierarchy->GetItemData(itemId));
+    if (itemData == nullptr)
+        return;
+
+    auto index = itemData->m_value;
     auto propertyName = event.GetPropertyName();
 
     static const std::unordered_map<wxString, float DirectX::XMFLOAT3::*> propertyToVectorComponent = {
@@ -311,7 +346,7 @@ void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
         { wxS("scale_z"), &DirectX::XMFLOAT3::z }
     };
 
-    if (index == 0)
+    if (index == -1)
     {
         // Camera property changed
         DirectX::XMFLOAT3 position, rotate;
@@ -335,12 +370,12 @@ void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
     }
     else
     {
-        auto& item = m_entityList.at(index - 1);
+        auto& item = m_entityList.at(index);
         if (propertyName == wxS("name"))
         {
             // Handle name change
             item.name = event.GetPropertyValue().GetString();
-            m_pEntityList->SetString(index, item.name);
+            m_pEntityHierarchy->SetItemText(itemId, item.name);
         }
         else
         {
@@ -386,14 +421,24 @@ void MainFrame::PropertyGridOnChanged(wxPropertyGridEvent& event)
 
 void MainFrame::PropertyGridOnChanging(wxPropertyGridEvent& event)
 {
-    auto index = m_pEntityList->GetSelection();
-    if (index == wxNOT_FOUND)
+
+    auto itemId = m_pEntityHierarchy->GetSelection();
+    if (!itemId.IsOk())
     {
         event.Veto();
+        return;
     }
 
+    auto itemData = static_cast<IntegerTreeItemData*>(m_pEntityHierarchy->GetItemData(itemId));
+    if (itemData == nullptr)
+    {
+        event.Veto();
+        return;
+    }
+
+    auto index = itemData->m_value;
     auto propertyName = event.GetPropertyName();
-    if (index != 0)
+    if (index != -1)
         return;
     
 
@@ -429,8 +474,10 @@ void MainFrame::OnCommandCube(wxCommandEvent&)
 
     m_latestId += 1;
     wxString entityName = wxString::Format(wxS("Item %d"), (int)m_latestId);
-    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255), 1.f});
-    m_pEntityList->Append(entityName, reinterpret_cast<void*>(m_latestId));
+    int index = m_entityList.size();
+    m_entityList.push_back({ 0, entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255), 1.f});
+    auto itemId = m_pEntityHierarchy->AppendItem(m_pEntityHierarchy->GetRootItem(), entityName);
+    m_pEntityHierarchy->SetItemData(itemId, new IntegerTreeItemData{ index });
 }
 
 void MainFrame::OnCommandSphere(wxCommandEvent&)
@@ -439,8 +486,10 @@ void MainFrame::OnCommandSphere(wxCommandEvent&)
 
     m_latestId += 1;
     wxString entityName = wxString::Format(wxS("Item %d"), (int)m_latestId);
-    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255), 1.f });
-    m_pEntityList->Append(entityName, reinterpret_cast<void*>(m_latestId));
+    int index = m_entityList.size();
+    m_entityList.push_back({ 0, entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255), 1.f });
+    auto itemId = m_pEntityHierarchy->AppendItem(m_pEntityHierarchy->GetRootItem(), entityName);
+    m_pEntityHierarchy->SetItemData(itemId, new IntegerTreeItemData{ index });
 }
 
 void MainFrame::OnCommandCylinder(wxCommandEvent&)
@@ -449,6 +498,19 @@ void MainFrame::OnCommandCylinder(wxCommandEvent&)
 
     m_latestId += 1;
     wxString entityName = wxString::Format(wxS("Item %d"), (int)m_latestId);
-    m_entityList.push_back({ entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255), 1.f });
-    m_pEntityList->Append(entityName, reinterpret_cast<void*>(m_latestId));
+    int index = m_entityList.size();
+    m_entityList.push_back({ 0, entityName, id, DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(0.f, 0.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f), wxColour(255, 255, 255), 1.f });
+    auto itemId = m_pEntityHierarchy->AppendItem(m_pEntityHierarchy->GetRootItem(), entityName);
+    m_pEntityHierarchy->SetItemData(itemId, new IntegerTreeItemData{ index });
+}
+
+void MainFrame::AssetListViewOnItemActivated(wxListEvent& evt)
+{
+    int selection = evt.GetSelection();
+    if (selection == wxNOT_FOUND)
+    {
+        return;
+    }
+
+    
 }

@@ -3,6 +3,7 @@
 #include "GltfService.h"
 #include <DirectXMath.h>
 #include <wx/ribbon/bar.h>
+#include <wx/listctrl.h>
 
 class wxRibbonButtonBarEvent;
 class RenderService;
@@ -55,6 +56,7 @@ private:
     wxListBox* m_pEntityList;
     wxPanel* m_pPropertyPanel;
     wxPropertyGridManager* m_pPropGridMgr;
+    wxListCtrl* m_pAssetListView;
     wxControl* m_pCentrePanel;
     wxTimer* m_pRenderTimer;
     RenderService* m_pRenderService;

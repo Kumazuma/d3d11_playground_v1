@@ -32,7 +32,9 @@ MainFrame::MainFrame()
     , m_gltfService{}
 {
     auto cwd = wxGetCwd().ToStdWstring();
-    auto vfs = std::make_shared< GltfVfsFileDirectory >(cwd);
+    std::filesystem::path ps = cwd;
+    ps = ps / L"Assets";
+    auto vfs = std::make_shared< GltfVfsFileDirectory >(ps.wstring());
     m_gltfService = std::make_unique<GltfService>(std::move(vfs));
 }
 
@@ -75,19 +77,16 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     mainSizer->Add(m_auiPanel, 1, wxEXPAND);
     SetSizer(mainSizer);
 
-    m_pPropertyPanel = new(std::nothrow) wxPanel{};
+    m_pPropertyPanel = new(std::nothrow) wxPanel{ m_auiPanel, wxID_ANY };
     if (m_pPropertyPanel == nullptr)
         return false;
 
+    auto propGridStyle = wxPGMAN_DEFAULT_STYLE | wxPG_BOLD_MODIFIED | wxPG_TOOLTIPS | wxPG_DESCRIPTION;
     m_pPropertyPanel->SetDoubleBuffered(true);
-    m_pPropertyPanel->Create(m_auiPanel, wxID_ANY);
-
-    m_pPropGridMgr = new(std::nothrow) wxPropertyGridManager{};
+    m_pPropGridMgr = new(std::nothrow) wxPropertyGridManager{ m_pPropertyPanel, wxID_ANY, wxDefaultPosition, wxDefaultSize, propGridStyle };
     if (m_pPropGridMgr == nullptr)
         return false;
 
-    auto propGridStyle = wxPGMAN_DEFAULT_STYLE | wxPG_BOLD_MODIFIED | wxPG_TOOLTIPS | wxPG_DESCRIPTION;
-    m_pPropGridMgr->Create(m_pPropertyPanel, wxID_ANY, wxDefaultPosition, wxDefaultSize, propGridStyle);
     m_pPropGridMgr->SetExtraStyle(wxPG_EX_NATIVE_DOUBLE_BUFFERING);
     auto pPropPage = m_pPropGridMgr->AddPage("Properties");
     pPropPage->Append(new wxStringProperty{ wxS("Name"), wxS("name") });
@@ -114,18 +113,16 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     pSizer->Add(m_pPropGridMgr, 1, wxEXPAND);
     m_pPropertyPanel->SetSizer(pSizer);
 
-    m_pEntityListPanel = new(std::nothrow) wxPanel{};
+    m_pEntityListPanel = new(std::nothrow) wxPanel{ m_auiPanel, wxID_ANY };
     if (m_pEntityListPanel == nullptr)
         return false;
 
-    if (!m_pEntityListPanel->Create(m_auiPanel, wxID_ANY))
-        return false;
-
-    m_pEntityList = new(std::nothrow) wxListBox{};
+    m_pEntityList = new(std::nothrow) wxListBox{ m_pEntityListPanel, wxID_ANY };
     if (m_pEntityList == nullptr)
         return false;
 
-    if (!m_pEntityList->Create(m_pEntityListPanel, wxID_ANY))
+    m_pAssetListView = new(std::nothrow) wxListCtrl{ m_auiPanel, wxID_ANY , wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxBORDER_THEME };
+    if (m_pAssetListView == nullptr)
         return false;
 
     pSizer = new(std::nothrow) wxBoxSizer{ wxVERTICAL };
@@ -154,7 +151,7 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
         .PinButton(true)
         .MinimizeButton(true)
         .Floatable(false)
-        .Icon(wxArtProvider::GetIcon(wxART_EDIT, wxART_OTHER, wxSize{ iconSize, iconSize }));
+        .Icon(wxArtProvider::GetBitmapBundle(wxART_EDIT, wxART_OTHER, wxSize{ iconSize, iconSize }));
 
     m_auiMgr.AddPane(m_pPropertyPanel, propPaneInfo);
 
@@ -167,9 +164,23 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
         .MinimizeButton(true)
         .Floatable(true)
         .Dockable(true)
-        .Icon(wxArtProvider::GetIcon(wxART_LIST_VIEW, wxART_OTHER, wxSize{ iconSize, iconSize }));
+        .Icon(wxArtProvider::GetBitmapBundle(wxART_LIST_VIEW, wxART_OTHER, wxSize{ iconSize, iconSize }));
 
     m_auiMgr.AddPane(m_pEntityListPanel, entityPaneInfo);
+
+    auto assetPaneInfo =
+        wxAuiPaneInfo()
+        .Bottom()
+        .Caption(wxS("Assets"))
+        .CloseButton(false)
+        .PinButton(true)
+        .MinimizeButton(true)
+        .Floatable(true)
+        .Dockable(true)
+        .Icon(wxArtProvider::GetBitmapBundle(wxART_FOLDER, wxART_OTHER, wxSize{ iconSize, iconSize }));
+
+    m_auiMgr.AddPane(m_pAssetListView, assetPaneInfo);
+
 
     m_auiMgr.AddPane(m_pCentrePanel, wxAuiPaneInfo().Center().Caption(wxS("Centre Panel")).CaptionVisible(false));
     m_auiMgr.Update();
@@ -195,6 +206,10 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
     auto cwd = wxGetCwd().ToStdWstring();
     std::filesystem::path ps = cwd;
     ps = ps / L"Assets";
+
+    m_pAssetListView->AppendColumn(wxS("Name"));
+    m_pAssetListView->AppendColumn(wxS("Type"));
+    m_pAssetListView->AppendColumn(wxS("Size"));
     for (const auto& entry : std::filesystem::directory_iterator(ps))
     {
         if (!entry.is_regular_file())
@@ -202,20 +217,25 @@ bool MainFrame::Create(wxWindow* parent, wxWindowID id, const wxString& title, c
             continue;
         }
 
-        if (entry.path().extension() != L".glb")
+        auto entryPath = entry.path();
+        auto fileName = entryPath.filename().wstring();
+        if (entryPath.extension() != L".glb")
         {
             continue;
         }
 
-        auto s = m_gltfService->LoadGlb(entry.path().wstring());
+        auto s = m_gltfService->LoadGlb(fileName);
         if (!s.has_value())
         {
             continue;
         }
 
-        m_table.emplace(entry.path().filename().wstring(), std::move(*s));
+        m_table.emplace(fileName, std::move(*s));
+        auto idx = m_pAssetListView->InsertItem(m_pAssetListView->GetItemCount(), fileName);
+        
+        m_pAssetListView->SetItem(idx, 2, wxString() << entry.file_size());
+        m_pAssetListView->SetItem(idx, 1, wxS("Mesh"));
     }
-    
 
     return true;
 }
